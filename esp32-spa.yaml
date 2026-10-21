@@ -1,5 +1,5 @@
 substitutions:
-  version: "3.3"
+  version: "3.4"
 
 esphome:
   name: balboa-gs5xx
@@ -268,6 +268,13 @@ switch:
     icon: "mdi:hot-tub"
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - lambda: |-
+          id(display_handler).mode_control_enabled = true;
+    on_turn_off:
+      - lambda: |-
+          id(display_handler).mode_control_enabled = false;
+          ESP_LOGI("spa", "Heating mode control disabled - Temp+Light combos suppressed");
 
   - platform: template
     name: "Spa Filter Cycle Control"
