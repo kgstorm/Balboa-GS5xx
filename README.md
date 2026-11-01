@@ -12,7 +12,7 @@ This project adds a Wi‑Fi module to any hot tubs that uses the Balboa 4-button
 
 ## Purchase Option
 
- If have modules available for purchase. If interested, please email me at kevin.storm@gmail.com. 
+ I have modules available for purchase. If interested, please email Hayley at storm.automations@gmail.com. 
 
 ---
 
