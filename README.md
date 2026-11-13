@@ -12,7 +12,17 @@ This project adds a Wi‑Fi module to any hot tubs that uses the Balboa 4-button
 
 ## Purchase Option
 
- I have modules available for purchase. If interested, please email Hayley at storm.automations@gmail.com. 
+I have modules available for purchase. If interested, please email Hayley at storm.automations@gmail.com. Don't have Home Assistant yet? See the cloud setup option below.
+
+---
+
+## No Home Assistant Yet? (Cloud Setup)
+
+If you don't already run Home Assistant, you can run it on an Oracle Cloud Always Free VM and connect this module over MQTT (TLS) — no router port forwarding required. The module's fallback hotspot serves a setup page where you choose between local Home Assistant (native API) and a cloud one (MQTT), so one firmware supports both.
+
+The local settings page is at `http://balboa-gs5xx.local/` (username `spa`, password `balboawifi`). This shared, fixed password is not strong access control, and HTTP does not encrypt the password or settings. Only use it on a trusted home network and never expose it to the internet. See the cloud guide for MQTT troubleshooting.
+
+See the step-by-step guide: [docs/cloud-setup.md](docs/cloud-setup.md). The cloud deployment bundle lives in [cloud/](cloud/).
 
 ---
 
@@ -76,11 +86,11 @@ This repository includes a Home Assistant custom card for controlling and monito
 2. Open the dashboard where you want to add the card, click the three-dot menu (upper-right) and select **Manage resources**.
 3. Click **Add resource**, set **URL** to `/local/spa-control-card.js` and **Resourse Type** to `Javascript Module`, then save.
 4. Add the card to your dashboard via **Add Card** → search for **Spa Control Card** or use the raw YAML (below)
-5. For the Device Name, enter whatever you named your esp device. If you did not modify the yaml file, enter 'esp32-spa'. Given the device name, the frontend can discover all the required entities.
+5. For the Device Name, enter whatever you named your esp device. If you did not modify the yaml file, enter 'balboa-gs5xx'. Given the device name, the frontend can discover all the required entities.
 
 ```yaml
 type: 'custom:spa-control-card'      # required
-device_name: 'esp32-spa'      # required - replace with your esp device name
+device_name: 'balboa-gs5xx'   # required - replace with your esp device name
 title: 'Hot Tub Control'     # optional - card title
 high_setting: 103         # optional - Temp for one button press to high temp 
 low_setting: 80    # optional - Temp for one button press to low temp
@@ -230,5 +240,3 @@ Logic analyzer screenshot:
 - GL2000 Series: https://github.com/netmindz/balboa_GL_ML_spa_control
 - BP Series: https://github.com/ccutrer/balboa_worldwide_app
 - GS523SZ: https://github.com/Shuraxxx/-Balboa-GS523SZ-with-panel-VL801D-DeluxeSerie--MQTT
-
-
