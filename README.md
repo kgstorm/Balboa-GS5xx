@@ -92,14 +92,25 @@ This repository includes a Home Assistant custom card for controlling and monito
 type: 'custom:spa-control-card'      # required
 device_name: 'balboa-gs5xx'   # required - replace with your esp device name
 title: 'Hot Tub Control'     # optional - card title
-high_setting: 103         # optional - Temp for one button press to high temp 
-low_setting: 80    # optional - Temp for one button press to low temp
+high_setting: 103         # example for Home Assistant using °F
+low_setting: 80           # example for Home Assistant using °F
 show_mode_buttons: true   # optional - show/hide Economy/Standard/Sleep buttons (default: true)
 heating_mode_enable_entity: 'switch.esp32_spa_spa_heating_mode_control' # optional - hide mode buttons while this switch is off
+show_blower_button: true  # optional - hide with false, even when the blower entity exists
 
 ```
 
-The `Spa Heating Mode Control` and `Spa Filter Cycle Control` switches default to enabled and restore their last state after reboot. Turning either off prevents its related button presses and automatic read. When heating-mode control is off, the periodic set-temp refresh still sends a single Temp press; it suppresses the additional presses used for mode detection. Set `heating_mode_enable_entity` to the actual heating-mode control switch entity to hide the card's mode buttons when disabled; the filter-cycle selector remains an entity and is not displayed on this card.
+The card's high/low values use the unit shown by Home Assistant's set-temperature
+sensor. The + and - buttons request one step in the spa's selected display unit.
+The selected set temperature appears immediately in red while it differs from
+the confirmed topside setting; it returns to the normal color when they match.
+The requested heating mode is also shown in red until the observed mode matches.
+If adjustment fails, the selected value remains visible along with the error. It may first
+wait for the display to return to normal or reverse direction. Missing feedback
+or an unexpected change stops the adjustment instead of continuing to press.
+
+
+The `Spa Heating Mode Control` and `Spa Filter Cycle Control` switches default to enabled and restore their last state after reboot. 
 
 Some Balboa topsides do not implement heating-mode selection. On those panels an injected Light press may toggle the spa lights, and extra Temp presses may change the set temperature. If your panel does not respond to a manual Temp+Light mode-selection sequence, turn `Spa Heating Mode Control` off.
 
@@ -136,6 +147,8 @@ The device exposes the following entities in Home Assistant:
 - `switch.<device_name>_spa_filter_cycle_control` — enable or disable filter-cycle button control
 - `number.<device_name>_spa_high_temperature` — configurable high preset (15-105 in the selected display unit)
 - `number.<device_name>_spa_low_temperature` — configurable low preset (15-105 in the selected display unit)
+- `number.<device_name>_spa_target_temperature` — request a target in the spa display unit (15-105; the spa's actual limits may be narrower)
+- `sensor.<device_name>_spa_temperature_adjustment` — adjustment progress, completion, or failure
 - `button.<device_name>_spa_temp` — virtual temp button press
 - `button.<device_name>_set_spa_high` — apply the configured high temperature preset
 - `button.<device_name>_set_spa_low` — apply the configured low temperature preset

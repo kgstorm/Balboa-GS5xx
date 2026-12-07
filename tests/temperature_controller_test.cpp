@@ -1,0 +1,100 @@
+#include "../esp32-spa/inputs/temperature_controller.h"
+
+#include <cassert>
+#include <cstring>
+
+using esp32_spa::TemperatureController;
+
+int main() {
+  using Status = TemperatureController::Status;
+
+  TemperatureController c;
+  assert(!c.request(106, 0));
+  assert(c.request(38, 0));
+  assert(!c.tick(4999, true));
+  assert(c.tick(5000, true));
+  c.observe(36, 5500);
+  assert(!c.tick(5899, false));
+  assert(c.tick(5900, false));
+  c.observe(37, 6400);
+  assert(c.tick(6800, false));
+  c.observe(38, 7300);
+  assert(!c.tick(7700, false));
+  assert(c.status() == Status::REACHED);
+
+  TemperatureController reverse;
+  assert(reverse.request(37, 0));
+  assert(reverse.tick(5000, true));
+  reverse.observe(35, 5500);
+  assert(reverse.tick(5900, false));
+  reverse.observe(34, 6400);
+  assert(!reverse.tick(6800, false));
+  assert(!reverse.tick(9000, false));
+  assert(!reverse.tick(13999, true));
+  assert(reverse.tick(14000, true));
+  reverse.observe(34, 14500);
+  assert(reverse.tick(14900, false));
+  reverse.observe(35, 15400);
+  assert(reverse.tick(15800, false));
+  reverse.observe(36, 16300);
+  assert(reverse.tick(16700, false));
+  reverse.observe(37, 17200);
+  reverse.tick(17600, false);
+  assert(reverse.status() == Status::REACHED);
+
+  TemperatureController timeout;
+  assert(timeout.request(37, 0));
+  assert(timeout.tick(5000, true));
+  timeout.observe(35, 5500);
+  assert(timeout.tick(5900, false));
+  timeout.observe(35, 6400);
+  assert(!timeout.tick(8899, false));
+  assert(!timeout.tick(8900, false));
+  assert(timeout.status() == Status::FAILED);
+  assert(std::strstr(timeout.error(), "feedback"));
+
+  TemperatureController idle_timeout;
+  assert(idle_timeout.request(37, 0));
+  assert(!idle_timeout.tick(20000, false));
+  assert(idle_timeout.status() == Status::FAILED);
+
+  TemperatureController unexpected;
+  assert(unexpected.request(37, 0));
+  assert(unexpected.tick(5000, true));
+  unexpected.observe(35, 5500);
+  assert(unexpected.tick(5900, false));
+  unexpected.observe(38, 6400);
+  assert(unexpected.status() == Status::FAILED);
+
+  TemperatureController interference;
+  assert(interference.request(37, 0));
+  assert(interference.tick(5000, true));
+  interference.observe(35, 5500);
+  interference.observe(36, 5600);
+  assert(interference.status() == Status::FAILED);
+
+  TemperatureController already_set;
+  assert(already_set.request(37, 0));
+  assert(already_set.tick(5000, true));
+  already_set.observe(37, 5500);
+  assert(!already_set.tick(5900, false));
+  assert(already_set.status() == Status::REACHED);
+
+  TemperatureController retarget;
+  assert(retarget.request(39, 0));
+  assert(retarget.tick(5000, true));
+  retarget.observe(35, 5500);
+  assert(retarget.tick(5900, false));
+  assert(retarget.request(34, 6000));
+  retarget.observe(36, 6400);
+  assert(!retarget.tick(6800, false));
+  assert(!retarget.tick(9000, false));
+  assert(retarget.tick(14000, true));
+  retarget.observe(36, 14500);
+  assert(retarget.tick(14900, false));
+  retarget.observe(35, 15400);
+  assert(retarget.tick(15800, false));
+  retarget.observe(34, 16300);
+  retarget.tick(16700, false);
+  assert(retarget.status() == Status::REACHED);
+}
