@@ -1,14 +1,14 @@
 {
   "name": "kgstorm.balboa-gs5xx",
-  "version": "3.4",
+  "version": "3.5",
   "builds": [
     {
       "chipFamily": "ESP32",
       "ota": {
-        "md5": "fbd4cb37e1e708a06f123ebc1e3d9133",
-        "path": "esp32-spa-3.4.bin",
+        "md5": "4ffb0051f6e7efdd160c01d3a832b690",
+        "path": "esp32-spa-3.5.bin",
         "summary": "See release notes for details.",
-        "release_url": "https://github.com/kgstorm/Balboa-GS5xx/releases/tag/v3.4"
+        "release_url": "https://github.com/kgstorm/Balboa-GS5xx/releases/tag/v3.5"
       }
     }
   ]
