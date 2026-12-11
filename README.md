@@ -80,13 +80,36 @@ ESP32 DEVKIT V1 GPIO assignments:
 
 ## Frontend
 
-This repository includes a Home Assistant custom card for controlling and monitoring the spa. To install the frontend component:
+This repository includes a Home Assistant custom card for controlling and monitoring the spa.
 
-1. Copy `spa-control-card.js` into your Home Assistant `www/` folder (e.g., `config/www/spa-control-card.js`).
+### Install with HACS
+
+With HACS installed, use this button to open the repository in Home Assistant:
+
+[![Open your Home Assistant instance and show the HACS repository](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=kgstorm&repository=Balboa-GS5xx&category=plugin)
+
+Alternatively, open **HACS** → three-dot menu → **Custom repositories**, add `https://github.com/kgstorm/Balboa-GS5xx` as a **Dashboard**, then search for **Balboa GS5xx WiFi Controller** in HACS.
+
+Open **Balboa GS5xx WiFi Controller** and click **Download**.
+
+On Home Assistant 2026.11 and newer, HACS is replaced by **Settings** → **Marketplace**. Use **Add from link** to add the repository URL above, select **Dashboard** if prompted, then open the repository and select **Install**. Connecting GitHub is required for custom repositories.
+
+### Install manually
+
+1. Copy [`dist/spa-control-card.js`](dist/spa-control-card.js) into your Home Assistant `www/` folder (e.g., `config/www/spa-control-card.js`).
 2. Open the dashboard where you want to add the card, click the three-dot menu (upper-right) and select **Manage resources**.
-3. Click **Add resource**, set **URL** to `/local/spa-control-card.js` and **Resourse Type** to `Javascript Module`, then save.
-4. Add the card to your dashboard via **Add Card** → search for **Spa Control Card** or use the raw YAML (below)
-5. For the Device Name, enter whatever you named your esp device. If you did not modify the yaml file, enter 'balboa-gs5xx'. Given the device name, the frontend can discover all the required entities.
+3. Click **Add resource**, set **URL** to `/local/spa-control-card.js` and **Resource Type** to **JavaScript Module**, then save.
+
+After either installation method, if the `www` folder was created for the first time, restart Home Assistant so the frontend file can be discovered.
+
+### Add the card to a dashboard
+
+1. Open a dashboard, enter edit mode, and select **Add card**.
+2. Search for **Spa Control Card**.
+3. Enter the ESP device name in **Device Name**. For example, `Hot Tub` becomes `hot_tub`. The card converts names to lowercase and replaces spaces with underscores. You can find the device under **Settings** → **Devices & services** → **ESPHome** → your hot tub module. If you did not change the default name, use `balboa-gs5xx`.
+4. Configure any other settings you want; they are optional.
+
+Alternatively, add the card using YAML:
 
 ```yaml
 type: 'custom:spa-control-card'      # required
