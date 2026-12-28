@@ -15,6 +15,7 @@ card.config = {
   target_entity: 'number.target',
   display_unit_entity: 'select.unit',
   adjustment_status_entity: 'sensor.adjustment',
+  menu_adjustment_entity: 'sensor.menu',
   heating_mode_entity: 'select.mode',
   mode_entity: 'sensor.mode',
 };
@@ -38,6 +39,7 @@ card._hass = {
     'select.unit': { state: '°F' },
     'number.target': { state: 'unknown', attributes: { min: 15, max: 105 } },
     'sensor.adjustment': { state: 'Idle', attributes: {} },
+    'sensor.menu': { state: 'Idle' },
     'sensor.mode': { state: 'Standard' },
     'select.mode': { state: 'Standard' },
   },
@@ -45,6 +47,12 @@ card._hass = {
 };
 
 (async () => {
+  card._hass.states['sensor.menu'].state = 'Mode change failed; lights may have changed';
+  card._update();
+  assert.equal(status.textContent, 'Mode change failed; lights may have changed');
+  card._hass.states['sensor.menu'].state = 'Changing mode';
+  card._update();
+  assert.equal(status.textContent, '');
   const first = card._adjustTarget(1);
   assert.equal(setSpan.textContent, '37.8°C');
   assert.equal(setRow.style.color, 'var(--error-color, #db4437)');

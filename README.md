@@ -135,6 +135,18 @@ or an unexpected change stops the adjustment instead of continuing to press.
 
 The `Spa Heating Mode Control` and `Spa Filter Cycle Control` switches default to enabled and restore their last state after reboot. 
 
+Mode and filter selectors send the requested setting to the module, which
+performs the button presses locally. Each entry or step is attempted once and
+requires fresh display feedback. If it fails, the module stops without retrying
+or undoing the press; `Spa Menu Adjustment` reports that lights or jets may
+have changed. The user can try again. A successful filter selection sends one
+Jets press to exit the menu.
+
+The module does not press buttons at startup or periodically to refresh values.
+Temperature, mode, and filter readings are last observed values and may be
+unknown or stale. In Economy or Sleep, the last measured temperature can be
+significantly different from the current water temperature.
+
 Some Balboa topsides do not implement heating-mode selection. On those panels an injected Light press may toggle the spa lights, and extra Temp presses may change the set temperature. If your panel does not respond to a manual Temp+Light mode-selection sequence, turn `Spa Heating Mode Control` off.
 
 If the card doesn't appear immediately, try a hard-refresh (Ctrl/Cmd+Shift+R) or clear the browser cache.
@@ -155,7 +167,7 @@ If the card doesn't appear immediately, try a hard-refresh (Ctrl/Cmd+Shift+R) or
 
 The device exposes the following entities in Home Assistant:
 
-- `sensor.<device_name>_spa_measured_temp` — current water temperature
+- `sensor.<device_name>_spa_measured_temp` — last observed water temperature; may be stale
 - `sensor.<device_name>_spa_set_temp` — current set temperature
 - `binary_sensor.<device_name>_spa_heater_status` — heater on/off
 - `binary_sensor.<device_name>_spa_pump_status` — pump/jets on/off
@@ -163,7 +175,7 @@ The device exposes the following entities in Home Assistant:
 - `text_sensor.<device_name>_spa_error_code` — current error code with friendly translation
 - `text_sensor.<device_name>_spa_mode` — current heating mode (`Standard`, `Economy`, `Sleep`)
 - `sensor.<device_name>_spa_filter_mode` — current filter mode
-- `select.<device_name>_spa_filter_cycle` — filter cycle selector
+- `select.<device_name>_spa_filter_cycle` — filter cycle selector (F1–F8 or Fc for continuous)
 - `select.<device_name>_spa_display_unit` — temperature unit selector (`°C` / `°F`)
 - `select.<device_name>_spa_heating_mode` — heating mode selector (`Standard`, `Economy`, `Sleep`)
 - `switch.<device_name>_spa_heating_mode_control` — enable or disable heating-mode button control
@@ -172,6 +184,7 @@ The device exposes the following entities in Home Assistant:
 - `number.<device_name>_spa_low_temperature` — configurable low preset (15-105 in the selected display unit)
 - `number.<device_name>_spa_target_temperature` — request a target in the spa display unit (15-105; the spa's actual limits may be narrower)
 - `sensor.<device_name>_spa_temperature_adjustment` — adjustment progress, completion, or failure
+- `sensor.<device_name>_spa_menu_adjustment` — mode/filter progress or failure
 - `button.<device_name>_spa_temp` — virtual temp button press
 - `button.<device_name>_set_spa_high` — apply the configured high temperature preset
 - `button.<device_name>_set_spa_low` — apply the configured low temperature preset

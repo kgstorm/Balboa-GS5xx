@@ -192,6 +192,7 @@ class SpaControlCard extends HTMLElement {
     if (!this.config.target_entity) this.config.target_entity = `number.${this._device_norm}_spa_target_temperature`;
     if (!this.config.display_unit_entity) this.config.display_unit_entity = `select.${this._device_norm}_spa_display_unit`;
     if (!this.config.adjustment_status_entity) this.config.adjustment_status_entity = `sensor.${this._device_norm}_spa_temperature_adjustment`;
+    if (!this.config.menu_adjustment_entity) this.config.menu_adjustment_entity = `sensor.${this._device_norm}_spa_menu_adjustment`;
     if (!this.config.heating_mode_entity) this.config.heating_mode_entity = `select.${this._device_norm}_spa_heating_mode`;
 
     // sensible defaults for jets, blower, and lights control buttons
@@ -258,6 +259,7 @@ class SpaControlCard extends HTMLElement {
     const setState = getState(this.config.set_entity);
     const targetState = getState(this.config.target_entity);
     const adjustmentState = getState(this.config.adjustment_status_entity);
+    const menuState = getState(this.config.menu_adjustment_entity);
     const adjustment = adjustmentState && adjustmentState.state;
     if (adjustment === 'Adjusting') this._observedAdjusting = true;
     const displayUnitState = getState(this.config.display_unit_entity);
@@ -309,7 +311,8 @@ class SpaControlCard extends HTMLElement {
     }
     const statusEl = this.querySelector('#big #config_msg');
     if (statusEl) {
-      statusEl.textContent = this._configMessage || (!targetState ? 'Target-temperature firmware unavailable' :
+      const menuError = menuState && /failed|rejected/i.test(menuState.state) ? menuState.state : '';
+      statusEl.textContent = this._configMessage || menuError || (!targetState ? 'Target-temperature firmware unavailable' :
         (!adjustment || ['Adjusting', 'Idle', 'Reached', 'unknown', 'unavailable'].includes(adjustment) ? '' : adjustment));
     }
     const blowerButton = this.querySelector('#blower_btn');
