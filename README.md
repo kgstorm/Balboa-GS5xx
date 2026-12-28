@@ -127,7 +127,13 @@ The card's high/low values use the unit shown by Home Assistant's set-temperatur
 sensor. The + and - buttons request one step in the spa's selected display unit.
 The selected set temperature appears immediately in red while it differs from
 the confirmed topside setting; it returns to the normal color when they match.
-The requested heating mode is also shown in red until the observed mode matches.
+The main display mirrors the topside, including mode codes, other characters,
+and blank flashes. Unmapped patterns are drawn as seven-segment symbols. The
+separate measured-temperature sensor retains the last measured value and can
+be stale. The display uses the spa's selected unit, without conversion; set
+`Spa Display Unit` to match the physical panel. Update the firmware before
+using this version of the card. The display is unavailable during the existing
+30-second startup guard and after five seconds without valid display frames.
 If adjustment fails, the selected value remains visible along with the error. It may first
 wait for the display to return to normal or reverse direction. Missing feedback
 or an unexpected change stops the adjustment instead of continuing to press.
@@ -140,7 +146,9 @@ performs the button presses locally. Each entry or step is attempted once and
 requires fresh display feedback. If it fails, the module stops without retrying
 or undoing the press; `Spa Menu Adjustment` reports that lights or jets may
 have changed. The user can try again. A successful filter selection sends one
-Jets press to exit the menu.
+Jets press to exit the menu. The card displays mode or filter failure and
+rejection messages for 10 seconds; the `Spa Menu Adjustment` sensor retains
+the status until another operation changes it.
 
 The module does not press buttons at startup or periodically to refresh values.
 Temperature, mode, and filter readings are last observed values and may be
@@ -168,6 +176,8 @@ If the card doesn't appear immediately, try a hard-refresh (Ctrl/Cmd+Shift+R) or
 The device exposes the following entities in Home Assistant:
 
 - `sensor.<device_name>_spa_measured_temp` — last observed water temperature; may be stale
+- `sensor.<device_name>_spa_display` — decoded topside display (`?` for an unmapped segment pattern)
+- `sensor.<device_name>_spa_display_segments` — raw display segments used by the card
 - `sensor.<device_name>_spa_set_temp` — current set temperature
 - `binary_sensor.<device_name>_spa_heater_status` — heater on/off
 - `binary_sensor.<device_name>_spa_pump_status` — pump/jets on/off
