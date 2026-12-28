@@ -130,7 +130,354 @@ function testMenuWarningTimeout() {
 
 testMenuWarningTimeout();
 
+async function testTemperatureLimits() {
+  const instance = new (elements.get('spa-control-card'))();
+  instance.config = { ...card.config };
+  instance._container = true;
+  const message = { textContent: '' };
+  instance.querySelector = selector => ({
+    '#big .set': { textContent: '' }, '#big .set-row': { style: {} },
+    '#big #config_msg': message,
+  })[selector] || null;
+  instance.querySelectorAll = () => [];
+  const sent = [];
+  instance._hass = {
+    states: {
+      'sensor.set': { state: '40', attributes: { unit_of_measurement: '°C' } },
+      'select.unit': { state: '°F' },
+      'number.target': { state: 'unknown', attributes: { min: 15, max: 105 } },
+      'sensor.adjustment': { state: 'Idle' },
+      'sensor.menu': { state: 'Idle' },
+    },
+    callService: async (domain, service, data) => sent.push(data.value),
+  };
+  const originalWarn = console.warn;
+  console.warn = () => {};
+  try {
+    await instance._setDisplayTarget(79);
+    assert.match(message.textContent, /80-104°F/);
+    await instance._setDisplayTarget(80);
+    await instance._setDisplayTarget(104);
+    await instance._setDisplayTarget(105);
+    assert.deepEqual(sent, [80, 104]);
+    instance._desiredTarget = null;
+    await instance._onTempUp();
+    assert.match(message.textContent, /80-104°F/);
+    assert.equal(instance._targetDebounceTimer, null);
+    instance.config.high_setting = 39;
+    instance.config.low_setting = 41;
+    await instance._onSetHigh();
+    await instance._onSetLow();
+    assert.deepEqual(sent, [80, 104, 102]);
+
+    instance._hass.states['select.unit'].state = '°C';
+    instance._hass.states['sensor.set'] = { state: '78.8', attributes: { unit_of_measurement: '°F' } };
+    await instance._setDisplayTarget(25);
+    assert.match(message.textContent, /26-40°C/);
+    await instance._setDisplayTarget(26);
+    await instance._setDisplayTarget(40);
+    await instance._setDisplayTarget(41);
+    assert.deepEqual(sent, [80, 104, 102, 26, 40]);
+    instance._desiredTarget = null;
+    await instance._onTempDown();
+    assert.match(message.textContent, /26-40°C/);
+    assert.equal(instance._targetDebounceTimer, null);
+    instance.config.high_setting = 104;
+    instance.config.low_setting = 108;
+    await instance._onSetHigh();
+    await instance._onSetLow();
+    assert.deepEqual(sent, [80, 104, 102, 26, 40, 40]);
+    instance._hass.states['number.target'].attributes.max = 39;
+    await instance._setDisplayTarget(40);
+    assert.match(message.textContent, /outside the available range/);
+    assert.equal(sent.length, 6);
+  } finally {
+    instance.disconnectedCallback();
+    console.warn = originalWarn;
+  }
+}
+
+async function testTemperatureBatching() {
+  const instance = new (elements.get('spa-control-card'))();
+  instance.config = { ...card.config, high_setting: 104 };
+  instance._container = true;
+  const setpoint = { textContent: '' };
+  const message = { textContent: '' };
+  instance.querySelector = selector => ({
+    '#big .set': setpoint, '#big .set-row': { style: {} }, '#big #config_msg': message,
+  })[selector] || null;
+  instance.querySelectorAll = () => [];
+  const sent = [];
+  instance._hass = {
+    states: {
+      'sensor.set': { state: '98', attributes: { unit_of_measurement: '°F' } },
+      'select.unit': { state: '°F' },
+      'number.target': { state: '98', attributes: { min: 15, max: 105 } },
+      'sensor.adjustment': { state: 'Idle' },
+      'sensor.menu': { state: 'Idle' },
+    },
+    callService: async (domain, service, data) => sent.push(data.value),
+  };
+  const originalNow = Date.now;
+  const originalSetTimeout = global.setTimeout;
+  const originalClearTimeout = global.clearTimeout;
+  const originalWarn = console.warn;
+  let now = Date.parse('2026-01-01T00:00:00Z');
+  const timers = new Set();
+  Date.now = () => now;
+  global.setTimeout = (callback, delay) => {
+    const timer = { callback, due: now + delay };
+    timers.add(timer);
+    return timer;
+  };
+  global.clearTimeout = timer => timers.delete(timer);
+  console.warn = () => {};
+  const advance = ms => {
+    now += ms;
+    for (const timer of [...timers]) {
+      if (timer.due <= now) {
+        timers.delete(timer);
+        timer.callback();
+      }
+    }
+  };
+  try {
+    await instance._onTempUp();
+    assert.equal(setpoint.textContent, '99°F');
+    advance(700);
+    await instance._onTempUp();
+    assert.equal(setpoint.textContent, '100°F');
+    advance(999);
+    assert.deepEqual(sent, []);
+    advance(1);
+    await instance._targetQueue;
+    assert.deepEqual(sent, [100]);
+    instance._hass.states['sensor.adjustment'].state = 'Adjusting';
+    instance._update();
+    await instance._onTempUp();
+    advance(1000);
+    await instance._targetQueue;
+    assert.deepEqual(sent, [100, 101]);
+
+    await instance._onTempDown();
+    await instance._onSetHigh();
+    advance(1000);
+    await instance._targetQueue;
+    assert.deepEqual(sent, [100, 101, 104]);
+
+    await instance._onTempDown();
+    instance._hass.states['select.unit'].state = '°C';
+    instance._update();
+    advance(1000);
+    assert.deepEqual(sent, [100, 101, 104]);
+    assert.match(message.textContent, /unit changed/);
+    instance._hass.states['select.unit'].state = '°F';
+    instance._hass.states['sensor.adjustment'].state = 'Idle';
+    await instance._onTempUp();
+    instance._hass.states['number.target'].state = 'unavailable';
+    advance(1000);
+    await instance._targetQueue;
+    assert.deepEqual(sent, [100, 101, 104]);
+    assert.match(message.textContent, /Could not send/);
+
+    instance._hass.states['number.target'].state = '98';
+    await instance._onTempUp();
+    instance.disconnectedCallback();
+    advance(1000);
+    assert.deepEqual(sent, [100, 101, 104]);
+    assert.match(message.textContent, /card was closed/);
+    instance.disconnectedCallback();
+
+    instance._hass.states['sensor.adjustment'].state = 'Idle';
+    let release;
+    instance._hass.callService = (domain, service, data) => {
+      sent.push(data.value);
+      if (data.value === 99) return new Promise(resolve => { release = resolve; });
+      return Promise.resolve();
+    };
+    const first = instance._setDisplayTarget(99);
+    await Promise.resolve();
+    await instance._onTempUp();
+    advance(1000);
+    await instance._onTempUp();
+    advance(1000);
+    release();
+    await first;
+    await instance._targetQueue;
+    assert.deepEqual(sent, [100, 101, 104, 99, 101]);
+    instance.disconnectedCallback();
+  } finally {
+    Date.now = originalNow;
+    global.setTimeout = originalSetTimeout;
+    global.clearTimeout = originalClearTimeout;
+    console.warn = originalWarn;
+  }
+}
+
+async function testWarningsAndRecovery() {
+  const instance = new (elements.get('spa-control-card'))();
+  instance.config = { ...card.config };
+  instance._container = true;
+  const message = { textContent: '' };
+  const setpoint = { textContent: '' };
+  const row = { style: {} };
+  instance.querySelector = selector => ({
+    '#big .set': setpoint,
+    '#big .set-row': row,
+    '#big #config_msg': message,
+  })[selector] || null;
+  instance.querySelectorAll = () => [];
+  instance._hass = {
+    states: {
+      'sensor.set': { state: '98', attributes: { unit_of_measurement: '°F' } },
+      'select.unit': { state: '°F' },
+      'number.target': { state: '98', attributes: { min: 15, max: 105 } },
+      'sensor.adjustment': { state: 'Idle' },
+      'sensor.menu': { state: 'Idle' },
+    },
+    callService: async () => {},
+  };
+  const originalNow = Date.now;
+  const originalSetTimeout = global.setTimeout;
+  const originalClearTimeout = global.clearTimeout;
+  const originalWarn = console.warn;
+  let now = Date.parse('2026-01-01T00:00:00Z');
+  const timers = new Set();
+  Date.now = () => now;
+  global.setTimeout = (callback, delay) => {
+    const timer = { callback, due: now + delay };
+    timers.add(timer);
+    return timer;
+  };
+  global.clearTimeout = timer => timers.delete(timer);
+  console.warn = () => {};
+  const advance = ms => {
+    now += ms;
+    for (const timer of [...timers]) {
+      if (timer.due <= now) {
+        timers.delete(timer);
+        timer.callback();
+      }
+    }
+  };
+  const adjustment = state => {
+    instance._hass.states['sensor.adjustment'] = { state, last_changed: new Date(now).toISOString() };
+    instance._update();
+  };
+  try {
+    await instance._setDisplayTarget(100);
+    adjustment('Adjusting');
+    adjustment('Timed out waiting for set-temperature feedback');
+    assert.equal(instance._desiredTarget, null);
+    assert.equal(setpoint.textContent, '98°F');
+    assert.equal(message.textContent, 'Timed out waiting for set-temperature feedback');
+    advance(9999);
+    assert.match(message.textContent, /Timed out/);
+    advance(1);
+    assert.equal(message.textContent, '');
+    instance._hass.states['sensor.set'].state = '99';
+    instance._update();
+    assert.equal(setpoint.textContent, '99°F');
+    assert.equal(message.textContent, '');
+
+    await instance._setDisplayTarget(101);
+    assert.equal(instance._desiredTarget, 101);
+    assert.equal(message.textContent, '');
+    adjustment('Adjusting');
+    adjustment('Timed out waiting for set-temperature feedback');
+    assert.equal(instance._desiredTarget, null);
+    assert.match(message.textContent, /Timed out/);
+    advance(5000);
+    instance.disconnectedCallback();
+    instance.connectedCallback();
+    advance(5000);
+    assert.equal(message.textContent, '');
+
+    adjustment('Idle');
+    await instance._setDisplayTarget(102);
+    advance(9999);
+    assert.equal(instance._desiredTarget, 102);
+    advance(1);
+    assert.equal(instance._desiredTarget, null);
+    assert.equal(message.textContent, 'No set-temperature feedback received');
+    advance(10000);
+    assert.equal(message.textContent, '');
+
+    await instance._setDisplayTarget(103);
+    adjustment('Adjusting');
+    advance(10000);
+    assert.equal(instance._desiredTarget, 103);
+    instance._hass.states['number.target'].state = '103';
+    instance._hass.states['sensor.set'].state = '103';
+    adjustment('Reached');
+    assert.equal(instance._desiredTarget, null);
+
+    adjustment('Idle');
+    await instance._setDisplayTarget(102);
+    advance(5000);
+    instance.disconnectedCallback();
+    advance(2000);
+    instance.connectedCallback();
+    advance(2999);
+    assert.equal(instance._desiredTarget, 102);
+    advance(1);
+    assert.equal(instance._desiredTarget, null);
+    assert.equal(message.textContent, 'No set-temperature feedback received');
+    advance(10000);
+    assert.equal(message.textContent, '');
+
+    instance._showConfigMessage('Temperature units unavailable');
+    advance(5000);
+    instance._showConfigMessage('Target temperature is outside the available range');
+    advance(5000);
+    assert.equal(message.textContent, 'Target temperature is outside the available range');
+    advance(5000);
+    assert.equal(message.textContent, '');
+
+    delete instance._hass.states['number.target'];
+    instance._update();
+    assert.equal(message.textContent, 'Target-temperature firmware unavailable');
+    advance(10000);
+    assert.equal(message.textContent, '');
+    instance._update();
+    assert.equal(message.textContent, '');
+
+    instance._hass.states['number.target'] = { state: '99', attributes: { min: 15, max: 105 } };
+    instance._update();
+    let rejectFirst;
+    let calls = 0;
+    instance._hass.callService = () => {
+      if (++calls === 1) return new Promise((resolve, reject) => { rejectFirst = reject; });
+      return Promise.resolve();
+    };
+    const first = instance._setDisplayTarget(100);
+    await Promise.resolve();
+    const second = instance._setDisplayTarget(101);
+    rejectFirst(new Error('offline'));
+    await Promise.all([first, second]);
+    assert.equal(instance._desiredTarget, 101);
+    assert.equal(setpoint.textContent, '101°F');
+    adjustment('Adjusting');
+    instance._hass.states['number.target'].state = '101';
+    instance._hass.states['sensor.set'].state = '101';
+    adjustment('Reached');
+    assert.equal(instance._desiredTarget, null);
+    assert.equal(setpoint.textContent, '101°F');
+    assert.equal(row.style.color, 'var(--secondary-text-color)');
+    instance.disconnectedCallback();
+    assert.equal(timers.size, 0);
+  } finally {
+    Date.now = originalNow;
+    global.setTimeout = originalSetTimeout;
+    global.clearTimeout = originalClearTimeout;
+    console.warn = originalWarn;
+  }
+}
+
 (async () => {
+  await testTemperatureLimits();
+  await testTemperatureBatching();
+  await testWarningsAndRecovery();
   card._update();
   assert.equal(display.textContent, '98°F');
   for (const [raw, expected] of [['307E5B', '105°F'], ['004F0D', 'Ec'], ['005B0E', 'SL'],
@@ -157,11 +504,11 @@ testMenuWarningTimeout();
   card._hass.states['sensor.menu'].state = 'Changing mode';
   card._update();
   assert.equal(status.textContent, '');
-  const first = card._adjustTarget(1);
+  const first = card._setDisplayTarget(100);
   assert.equal(setSpan.textContent, '37.8°C');
   assert.equal(setRow.style.color, 'var(--error-color, #db4437)');
   await first;
-  await card._adjustTarget(1);
+  await card._setDisplayTarget(101);
   assert.equal(setSpan.textContent, '38.3°C');
   assert.equal(setRow.style.color, 'var(--error-color, #db4437)');
   assert.deepEqual(requests.map(request => request.data.value), [100, 101]);
@@ -188,8 +535,9 @@ testMenuWarningTimeout();
   assert.equal(setSpan.textContent, '40°C');
   card._hass.states['sensor.adjustment'].state = 'Timed out waiting for feedback';
   card._update();
-  assert.equal(setSpan.textContent, '40°C');
-  assert.equal(setRow.style.color, 'var(--error-color, #db4437)');
+  assert.equal(setSpan.textContent, '38.3°C');
+  assert.equal(setRow.style.color, 'var(--secondary-text-color)');
+  assert.equal(card._desiredTarget, null);
   assert.equal(status.textContent, 'Timed out waiting for feedback');
 
   card._hass.states['select.unit'].state = '°C';
@@ -212,16 +560,16 @@ testMenuWarningTimeout();
 
   await card._setDisplayTarget(106);
   assert.equal(requests.length, 4);
-  assert.match(card.message, /outside/);
+  assert.match(card.message, /80-104°F|26-40°C/);
 
   card._hass.states['sensor.set'].state = '104';
   card._hass.states['number.target'].state = '40';
   card._hass.states['sensor.adjustment'].state = 'Reached';
-  await card._setDisplayTarget(41);
+  await card._setDisplayTarget(39);
   await card._setDisplayTarget(40);
   assert.equal(card._desiredTarget, 40);
   card._hass.states['sensor.adjustment'].state = 'Adjusting';
-  card._hass.states['sensor.set'].state = '105.8';
+  card._hass.states['sensor.set'].state = '102.2';
   card._update();
   assert.equal(setSpan.textContent, '104°F');
   assert.equal(setRow.style.color, 'var(--error-color, #db4437)');
@@ -234,8 +582,9 @@ testMenuWarningTimeout();
   card._hass.states['sensor.set'].state = 'unavailable';
   card._hass.callService = async () => { throw new Error('offline'); };
   await card._setDisplayTarget(39);
-  assert.equal(setSpan.textContent, '102.2°F');
-  assert.equal(setRow.style.color, 'var(--error-color, #db4437)');
+  assert.equal(setSpan.textContent, '—');
+  assert.equal(setRow.style.color, 'var(--secondary-text-color)');
+  assert.equal(card._desiredTarget, null);
   assert.match(card.message, /Could not send/);
 
   card._hass.callService = async (domain, service, data) => requests.push({ domain, service, data });
@@ -250,6 +599,7 @@ testMenuWarningTimeout();
   card._hass.states['select.mode'].state = 'unavailable';
   await card._onStandard();
   assert.match(card.message, /Heating mode control is unavailable/);
+  card.disconnectedCallback();
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

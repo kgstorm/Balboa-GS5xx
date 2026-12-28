@@ -33,16 +33,20 @@ class TemperatureController {
     error_ = error;
   }
 
+  // The display may not react to a manual press straight away.
+  void note_manual_press(uint32_t now) { manual_press_ = now; }
+
   // Returns true when the physical Temp output should be pulsed.
   bool tick(uint32_t now, bool display_idle) {
+    // Tracked between requests so an already idle spa responds immediately.
+    if (!display_idle) last_busy_ = now;
     if (!active()) return false;
     if (state_ == State::WAIT_IDLE) {
       if (now - idle_started_ >= IDLE_TIMEOUT_MS) {
         fail("Timed out waiting for the normal display");
         return false;
       }
-      if (!display_idle) since_ = now;
-      if (display_idle && now - since_ >= IDLE_WAIT_MS)
+      if (display_idle && now - last_busy_ >= IDLE_WAIT_MS && now - manual_press_ >= MANUAL_PRESS_WAIT_MS)
         return press(now, State::WAIT_INITIAL);
     }
     if (state_ == State::READY && now - since_ >= PRESS_INTERVAL_MS) {
@@ -90,6 +94,7 @@ class TemperatureController {
   enum class State { WAIT_IDLE, WAIT_INITIAL, READY, WAIT_STEP };
   static constexpr uint32_t IDLE_WAIT_MS = 5000;
   static constexpr uint32_t IDLE_TIMEOUT_MS = 20000;
+  static constexpr uint32_t MANUAL_PRESS_WAIT_MS = 1000;
   static constexpr uint32_t PRESS_INTERVAL_MS = 400;
   static constexpr uint32_t FEEDBACK_TIMEOUT_MS = 3000;
   static constexpr unsigned MAX_PRESSES = 150;
@@ -112,6 +117,8 @@ class TemperatureController {
   const char *error_{""};
   uint32_t since_{0};
   uint32_t idle_started_{0};
+  uint32_t last_busy_{0};
+  uint32_t manual_press_{0};
   unsigned presses_{0};
   int current_{0};
   int target_{0};

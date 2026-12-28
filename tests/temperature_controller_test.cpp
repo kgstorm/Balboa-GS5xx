@@ -8,6 +8,18 @@ using esp32_spa::TemperatureController;
 int main() {
   using Status = TemperatureController::Status;
 
+  TemperatureController idle;
+  idle.tick(1000, false);
+  idle.tick(60000, true);
+  assert(idle.request(38, 60000));
+  assert(idle.tick(60000, true));
+
+  TemperatureController manual;
+  manual.note_manual_press(60000);
+  assert(manual.request(38, 60200));
+  assert(!manual.tick(60999, true));
+  assert(manual.tick(61000, true));
+
   TemperatureController c;
   assert(!c.request(106, 0));
   assert(c.request(38, 0));

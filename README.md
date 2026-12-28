@@ -125,6 +125,15 @@ show_blower_button: true  # optional - hide with false, even when the blower ent
 
 The card's high/low values use the unit shown by Home Assistant's set-temperature
 sensor. The + and - buttons request one step in the spa's selected display unit.
+Rapid arrow taps are combined into one target request after one second without
+another tap. High/low presets are sent immediately.
+If the set temperature is not yet known, the first arrow tap only presses Temp
+to read it, and further taps are ignored until it appears. If nothing arrives
+within 3 seconds, the card warns you to check Wi-Fi; tap again to retry. A late
+reply is still accepted. High/low presets work straight away.
+The card accepts targets from 80–104°F or 26–40°C according to `Spa Display
+Unit`, even if Home Assistant displays the set temperature in another unit.
+The physical spa may enforce a narrower range.
 The selected set temperature appears immediately in red while it differs from
 the confirmed topside setting; it returns to the normal color when they match.
 The main display mirrors the topside, including mode codes, other characters,
@@ -134,9 +143,12 @@ be stale. The display uses the spa's selected unit, without conversion; set
 `Spa Display Unit` to match the physical panel. Update the firmware before
 using this version of the card. The display is unavailable during the existing
 30-second startup guard and after five seconds without valid display frames.
-If adjustment fails, the selected value remains visible along with the error. It may first
-wait for the display to return to normal or reverse direction. Missing feedback
-or an unexpected change stops the adjustment instead of continuing to press.
+If adjustment fails, the card returns to the last observed set temperature.
+It may first wait for the display to return to normal or reverse direction.
+Missing feedback or an unexpected change stops the adjustment instead of
+continuing to press. If no adjustment feedback arrives within 10 seconds, the
+card also returns to the last observed value; this does not cancel an active
+firmware operation.
 
 
 The `Spa Heating Mode Control` and `Spa Filter Cycle Control` switches default to enabled and restore their last state after reboot. 
@@ -147,8 +159,10 @@ requires fresh display feedback. If it fails, the module stops without retrying
 or undoing the press; `Spa Menu Adjustment` reports that lights or jets may
 have changed. The user can try again. A successful filter selection sends one
 Jets press to exit the menu. The card displays mode or filter failure and
-rejection messages for 10 seconds; the `Spa Menu Adjustment` sensor retains
-the status until another operation changes it.
+rejection messages for 10 seconds, as it does for temperature and local
+request warnings. The underlying adjustment sensors retain their status until
+another operation changes it. Actual spa diagnostic codes continue to mirror
+the topside display and are not cleared by the card's warning timer.
 
 The module does not press buttons at startup or periodically to refresh values.
 Temperature, mode, and filter readings are last observed values and may be
