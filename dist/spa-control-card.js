@@ -355,9 +355,14 @@ class SpaControlCard extends HTMLElement {
       const spacer = this.querySelector('#blower_spacer');
       if (spacer) spacer.style.display = blowerVisible ? 'block' : 'none';
     }
-    for (const selector of ['#temp_up_btn', '#temp_down_btn', '#set_high_btn', '#set_low_btn']) {
+    const targetUnavailable = !targetState || targetState.state === 'unavailable';
+    for (const selector of ['#temp_up_btn', '#temp_down_btn']) {
       const el = this.querySelector(selector);
-      if (el) el.disabled = !targetState || targetState.state === 'unavailable';
+      if (el) el.disabled = targetUnavailable && (observed !== null || this._desiredTarget != null);
+    }
+    for (const selector of ['#set_high_btn', '#set_low_btn']) {
+      const el = this.querySelector(selector);
+      if (el) el.disabled = targetUnavailable;
     }
     for (const selector of ['#lights_btn', '#pump_btn', '#eco_btn', '#standard_btn', '#sleep_btn']) {
       const el = this.querySelector(selector);
@@ -698,7 +703,7 @@ class SpaControlCard extends HTMLElement {
     const entityId = this.config.temp_up_entity;
     const button = this._hass.states[entityId];
     const sensor = this._hass.states[this.config.set_entity];
-    if (!sensor || sensor.state === 'unavailable' || !button || button.state === 'unavailable') {
+    if (!sensor || !button || button.state === 'unavailable') {
       this._showConfigMessage('Set temperature unavailable');
       return;
     }

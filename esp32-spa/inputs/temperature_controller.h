@@ -92,7 +92,7 @@ class TemperatureController {
 
  private:
   enum class State { WAIT_IDLE, WAIT_INITIAL, READY, WAIT_STEP };
-  static constexpr uint32_t IDLE_WAIT_MS = 5000;
+  static constexpr uint32_t IDLE_WAIT_MS = 500;
   static constexpr uint32_t IDLE_TIMEOUT_MS = 20000;
   static constexpr uint32_t MANUAL_PRESS_WAIT_MS = 1000;
   static constexpr uint32_t PRESS_INTERVAL_MS = 400;

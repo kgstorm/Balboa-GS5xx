@@ -127,10 +127,12 @@ The card's high/low values use the unit shown by Home Assistant's set-temperatur
 sensor. The + and - buttons request one step in the spa's selected display unit.
 Rapid arrow taps are combined into one target request after one second without
 another tap. High/low presets are sent immediately.
-If the set temperature is not yet known, the first arrow tap only presses Temp
-to read it, and further taps are ignored until it appears. If nothing arrives
-within 3 seconds, the card warns you to check Wi-Fi; tap again to retry. A late
-reply is still accepted. High/low presets work straight away.
+If the set temperature is not yet known, even if its sensor is unavailable, the
+first arrow tap only presses Temp to read it. Further taps are ignored while
+waiting and while the first readings settle. The sensor entity and Temp button
+must exist, and the button must be available. If nothing arrives within 3
+seconds, the card warns you to check Wi-Fi; tap again to retry. A late reply is
+still accepted. High/low presets work straight away.
 The card accepts targets from 80–104°F or 26–40°C according to `Spa Display
 Unit`, even if Home Assistant displays the set temperature in another unit.
 The physical spa may enforce a narrower range.
@@ -145,6 +147,8 @@ using this version of the card. The display is unavailable during the existing
 30-second startup guard and after five seconds without valid display frames.
 If adjustment fails, the card returns to the last observed set temperature.
 It may first wait for the display to return to normal or reverse direction.
+After the display returns to normal, it waits at least 500 ms before pressing
+Temp again.
 Missing feedback or an unexpected change stops the adjustment instead of
 continuing to press. If no adjustment feedback arrives within 10 seconds, the
 card also returns to the last observed value; this does not cancel an active
